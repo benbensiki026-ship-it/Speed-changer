@@ -1,0 +1,151 @@
+-- ContinueSpeedGUI.lua
+-- Put this as a LocalScript in StarterGui
+-- Cycles through speeds when "Continue" is pressed and applies to the player's humanoid
+
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+
+-- speed presets (edit these numbers to your vibe)
+local speeds = {16, 24, 32, 50, 100}
+local idx = 1 -- start index (1 = default 16)
+
+-- Create UI (if you already want a custom UI, you can skip this creation and just hook events)
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "SpeedCycleGui"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = player:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 220, 0, 90)
+frame.Position = UDim2.new(0.5, -110, 0.85, -45)
+frame.AnchorPoint = Vector2.new(0.5, 0.5)
+frame.BackgroundTransparency = 0.25
+frame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+frame.BorderSizePixel = 0
+frame.Parent = screenGui
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -16, 0, 28)
+title.Position = UDim2.new(0, 8, 0, 6)
+title.BackgroundTransparency = 1
+title.Text = "Speed Controller"
+title.Font = Enum.Font.GothamBold
+title.TextSize = 18
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = frame
+
+local speedLabel = Instance.new("TextLabel")
+speedLabel.Size = UDim2.new(1, -16, 0, 24)
+speedLabel.Position = UDim2.new(0, 8, 0, 34)
+speedLabel.BackgroundTransparency = 1
+speedLabel.Text = "Current: " .. tostring(speeds[idx])
+speedLabel.Font = Enum.Font.Gotham
+speedLabel.TextSize = 16
+speedLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+speedLabel.TextXAlignment = Enum.TextXAlignment.Left
+speedLabel.Parent = frame
+
+local continueBtn = Instance.new("TextButton")
+continueBtn.Size = UDim2.new(0, 96, 0, 30)
+continueBtn.Position = UDim2.new(1, -104, 1, -38)
+continueBtn.AnchorPoint = Vector2.new(1, 1)
+continueBtn.BackgroundTransparency = 0
+continueBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+continueBtn.BorderSizePixel = 0
+continueBtn.Text = "Continue"
+continueBtn.Font = Enum.Font.GothamBold
+continueBtn.TextSize = 16
+continueBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+continueBtn.Parent = frame
+
+local resetBtn = Instance.new("TextButton")
+resetBtn.Size = UDim2.new(0, 96, 0, 30)
+resetBtn.Position = UDim2.new(0, 8, 1, -38)
+resetBtn.AnchorPoint = Vector2.new(0, 1)
+resetBtn.BackgroundTransparency = 0
+resetBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+resetBtn.BorderSizePixel = 0
+resetBtn.Text = "Reset"
+resetBtn.Font = Enum.Font.GothamBold
+resetBtn.TextSize = 16
+resetBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+resetBtn.Parent = frame
+
+-- helper to apply speed to humanoid
+local function applySpeed(humanoid, speed)
+    if humanoid and humanoid:IsA("Humanoid") then
+        -- clamp a bit for safety
+        local safeSpeed = math.clamp(speed, 0, 500)
+        humanoid.WalkSpeed = safeSpeed
+    end
+end
+
+-- update UI label
+local function updateLabel()
+    speedLabel.Text = "Current: " .. tostring(speeds[idx])
+end
+
+-- when button pressed, cycle speeds
+continueBtn.Activated:Connect(function()
+    idx = idx + 1
+    if idx > #speeds then
+        idx = 1
+    end
+    updateLabel()
+
+    local char = player.Character or player.CharacterAdded:Wait()
+    local humanoid = char:FindFirstChildOfClass("Humanoid")
+    if humanoid then
+        applySpeed(humanoid, speeds[idx])
+    end
+end)
+
+-- reset button to default (first preset)
+resetBtn.Activated:Connect(function()
+    idx = 1
+    updateLabel()
+    local char = player.Character or player.CharacterAdded:Wait()
+    local humanoid = char:FindFirstChildOfClass("Humanoid")
+    if humanoid then
+        applySpeed(humanoid, speeds[idx])
+    end
+end)
+
+-- apply speed when character spawns
+player.CharacterAdded:Connect(function(char)
+    local humanoid = char:WaitForChild("Humanoid", 6)
+    if humanoid then
+        -- small delay to ensure default states finished
+        wait(0.1)
+        applySpeed(humanoid, speeds[idx])
+    end
+end)
+
+-- if player already loaded, apply immediately
+if player.Character and player.Character.Parent then
+    local hum = player.Character:FindFirstChildOfClass("Humanoid")
+    if hum then
+        applySpeed(hum, speeds[idx])
+    end
+end
+
+-- optional: allow keyboard hotkey (spacebar cycles) - works on PC
+local UserInputService = game:GetService("UserInputService")
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    if input.KeyCode == Enum.KeyCode.Right then
+        -- cycle forward with right arrow
+        continueBtn:Activate()
+    elseif input.KeyCode == Enum.KeyCode.Left then
+        -- cycle backward with left arrow (optional)
+        idx = idx - 1
+        if idx < 1 then idx = #speeds end
+        updateLabel()
+        local char = player.Character
+        if char then
+            local hum = char:FindFirstChildOfClass("Humanoid")
+            if hum then applySpeed(hum, speeds[idx]) end
+        end
+    end
+end)
